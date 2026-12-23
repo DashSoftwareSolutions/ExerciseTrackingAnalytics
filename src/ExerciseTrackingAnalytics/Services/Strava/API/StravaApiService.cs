@@ -40,7 +40,7 @@ namespace ExerciseTrackingAnalytics.Services.Strava.API
             int pageSize = 30)
         {
             var accessToken = await GetAccessToken();
-            _logger.LogDebug("Access Token: {accessToken}", accessToken);
+            //_logger.LogDebug("Access Token: {accessToken}", accessToken);
 
             var httpClient = _httpClientFactory.CreateClient("Strava");
             httpClient.DefaultRequestHeaders.Add("Authorization", $"Bearer {accessToken}");

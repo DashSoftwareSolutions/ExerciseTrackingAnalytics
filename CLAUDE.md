@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-ASP.NET Core 6 MVC / Web API app that imports a user's Strava activities into its own PostgreSQL database and reports on them (activity dashboard), plus a food diary that nets food calories against exercise calories.
+ASP.NET Core MVC / Web API app (.NET 10) that imports a user's Strava activities into its own PostgreSQL database and reports on them (activity dashboard), plus a food diary that nets food calories against exercise calories.
 
 ## Commands
 
@@ -18,7 +18,7 @@ dotnet run --project src/ExerciseTrackingAnalytics      # https://localhost:7126
 dotnet test src/ExerciseTrackingAnalytics/ExerciseTrackingAnalytics.sln
 dotnet test test/ExerciseTrackingAnalytics.Tests --filter "FullyQualifiedName~TimeSpanExtensionsFixture"
 
-# EF Core migrations (needs the dotnet-ef tool)
+# EF Core migrations (needs dotnet-ef 10.x)
 dotnet ef migrations add <Name> --project src/ExerciseTrackingAnalytics
 dotnet ef database update --project src/ExerciseTrackingAnalytics
 ```
@@ -43,7 +43,7 @@ There is no separate lint step and no JS build. Migrations are not applied at st
 - **Current user** comes from the `HttpContext.User.GetUserId()` extension.
 - **Repositories** use EF Core, except for aggregate SQL, which uses Dapper on a new `NpgsqlConnection`. Raw SQL must double-quote the PascalCase table and column names.
 
-**Dates and time zones:** timestamps are stored as UTC in `TIMESTAMP` (without time zone) columns. Npgsql requires such values to have `DateTimeKind.Unspecified`, so call `DateTime.SpecifyKind(..., Unspecified)` before writing or querying. The browser sends its IANA time zone as the `tz` query parameter (default `America/Los_Angeles`), and business logic uses NodaTime to convert local day boundaries to UTC. `ITimeProvider` / `TimeProvider` are the app's own types in `Services/Time`, not the .NET 8 ones.
+**Dates and time zones:** timestamps are stored as UTC in `TIMESTAMP` (without time zone) columns. Npgsql requires such values to have `DateTimeKind.Unspecified`, so call `DateTime.SpecifyKind(..., Unspecified)` before writing or querying. The browser sends its IANA time zone as the `tz` query parameter (default `America/Los_Angeles`), and business logic uses NodaTime to convert local day boundaries to UTC. `ITimeProvider` / `TimeProvider` are the app's own types in `Services/Time`; the class name clashes with `System.TimeProvider`, so qualify it.
 
 **Strava:**
 - OAuth login is a custom handler in `Security/Authentication/Strava`.

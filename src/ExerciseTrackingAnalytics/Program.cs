@@ -107,7 +107,7 @@ builder.Services.AddScoped<IMasterFoodRepository, MasterFoodRepository>();
 builder.Services.AddScoped<IFoodDiaryEntryRepository, FoodDiaryEntryRepository>();
 
 // Time Provider
-builder.Services.AddSingleton<ITimeProvider, TimeProvider>();
+builder.Services.AddSingleton<ITimeProvider, ExerciseTrackingAnalytics.Services.Time.TimeProvider>();
 
 // Business Logic
 builder.Services.AddScoped<IActivityAggregateStatisticsBusinessLogic, ActivityAggregateStatisticsBusinessLogic>();

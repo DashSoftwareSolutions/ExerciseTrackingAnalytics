@@ -11,7 +11,7 @@ html {
         border-right: solid 1px #dee2e6;
     }
 
-#dashboard_page--year_to_date_stats {
+#dashboard_page--main_content_container {
     margin-bottom: 77px;
 }
 
@@ -52,7 +52,7 @@ html {
 }
 
 @media (min-width: 992px) {
-    #dashboard_page--year_to_date_stats {
+    #dashboard_page--main_content_container {
         margin-bottom: 0;
     }
 

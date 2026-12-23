@@ -21,59 +21,67 @@
     </div>
 </div>
 
-@* Display the Current Month to Date and Year to Date stats *@
+@* Display today's food totals and the current Week, Month and Year to Date exercise stats *@
 <div id="dashboard_page--main_content_container" style="display: none">
-    <div class="card mb-5 mt-5" id="dashboard_page--month_to_date_stats">
-        <h5 class="card-header" data-bind="text: `${month} Month to Date`"></h5>
-        <div class="card-body d-flex flex-wrap justify-content-center text-center">
+    <div class="card mt-5" id="dashboard_page--todays_food">
+        <div class="card-header d-flex align-items-center">
+            <h5 class="mb-0 me-auto">Today's Food</h5>
+            <a data-bind="attr: { href: foodDiaryUrl }">Open Food Diary</a>
+        </div>
+        <!-- ko if: todaysFood -->
+        <div class="card-body d-flex flex-wrap justify-content-center text-center" data-bind="with: todaysFood">
             <div class="dashboard-stat">
-                <div class="text-secondary small">Activities</div>
-                <div class="fs-4 fw-bold" data-bind="text: monthToDateStats.numActivities"></div>
+                <div class="text-secondary small">Food Calories</div>
+                <div class="fs-4 fw-bold" data-bind="text: foodCalories"></div>
             </div>
             <div class="dashboard-stat">
-                <div class="text-secondary small">Distance</div>
-                <div class="fs-4 fw-bold" data-bind="text: monthToDateStats.totalDistance"></div>
+                <div class="text-secondary small">Exercise Calories</div>
+                <div class="fs-4 fw-bold" data-bind="text: exerciseCalories"></div>
             </div>
             <div class="dashboard-stat">
-                <div class="text-secondary small">Moving Time</div>
-                <div class="fs-4 fw-bold" data-bind="text: monthToDateStats.totalMovingTime"></div>
+                <div class="text-secondary small">Net Calories</div>
+                <div class="fs-4 fw-bold" data-bind="text: netCalories"></div>
             </div>
             <div class="dashboard-stat">
-                <div class="text-secondary small">Average Speed</div>
-                <div class="fs-4 fw-bold" data-bind="text: monthToDateStats.averageSpeed"></div>
+                <div class="text-secondary small">Total Carbs</div>
+                <div class="fs-4 fw-bold" data-bind="text: carbs"></div>
             </div>
             <div class="dashboard-stat">
-                <div class="text-secondary small">Average Distance / Day</div>
-                <div class="fs-4 fw-bold" data-bind="text: monthToDateStats.averageDistancePerDay"></div>
+                <div class="text-secondary small">Total Protein</div>
+                <div class="fs-4 fw-bold" data-bind="text: protein"></div>
             </div>
         </div>
+        <!-- /ko -->
+        <div class="card-body" data-bind="hidden: todaysFood">We were unable to load today's food.</div>
     </div>
 
-    <div class="card" id="dashboard_page--year_to_date_stats">
-        <h5 class="card-header" data-bind="text: `${year} Year to Date`"></h5>
+    <!-- ko foreach: exercisePeriods -->
+    <div class="card mt-5">
+        <h5 class="card-header" data-bind="text: label"></h5>
         <div class="card-body d-flex flex-wrap justify-content-center text-center">
             <div class="dashboard-stat">
                 <div class="text-secondary small">Activities</div>
-                <div class="fs-4 fw-bold" data-bind="text: yearToDateStats.numActivities"></div>
+                <div class="fs-4 fw-bold" data-bind="text: numActivities"></div>
             </div>
             <div class="dashboard-stat">
                 <div class="text-secondary small">Distance</div>
-                <div class="fs-4 fw-bold" data-bind="text: yearToDateStats.totalDistance"></div>
+                <div class="fs-4 fw-bold" data-bind="text: totalDistance"></div>
             </div>
             <div class="dashboard-stat">
                 <div class="text-secondary small">Moving Time</div>
-                <div class="fs-4 fw-bold" data-bind="text: yearToDateStats.totalMovingTime"></div>
+                <div class="fs-4 fw-bold" data-bind="text: totalMovingTime"></div>
             </div>
             <div class="dashboard-stat">
                 <div class="text-secondary small">Average Speed</div>
-                <div class="fs-4 fw-bold" data-bind="text: yearToDateStats.averageSpeed"></div>
+                <div class="fs-4 fw-bold" data-bind="text: averageSpeed"></div>
             </div>
             <div class="dashboard-stat">
                 <div class="text-secondary small">Average Distance / Day</div>
-                <div class="fs-4 fw-bold" data-bind="text: yearToDateStats.averageDistancePerDay"></div>
+                <div class="fs-4 fw-bold" data-bind="text: averageDistancePerDay"></div>
             </div>
         </div>
     </div>
+    <!-- /ko -->
 </div>
 
 @* Sync Activities Modal *@
@@ -90,30 +98,13 @@
             //     Dashboard Main Content Container
             const dashboardContentContainer = document.getElementById('dashboard_page--main_content_container');
 
-            // Define Knockout View Model for Dashboard Data
-            function DashboardStatsViewModel() {
-                this.month = `${localNow.monthLong} ${localNow.year}`;
+            const today = localNow.toISODate();
 
-                this.monthToDateStats = {
-                    numActivities: 0,
-                    totalDistance: '',
-                    totalMovingTime: '',
-                    averageSpeed: '',
-                    averageDistancePerDay: '',
-                };
-
-                this.year = localNow.year;
-
-                this.yearToDateStats = {
-                    numActivities: 0,
-                    totalDistance: '',
-                    totalMovingTime: '',
-                    averageSpeed: '',
-                    averageDistancePerDay: '',
-                };
-            }
-
-            let dashboardViewModel = new DashboardStatsViewModel();
+            const dashboardViewModel = {
+                foodDiaryUrl: `/food-diary/${today}`,
+                todaysFood: null, // stays null if it could not be loaded
+                exercisePeriods: [],
+            };
 
             const locale = 'en-US'; // TODO: Make it user-selectable / settable by preferences, etc.
             const measurementSystem = 'UnitedStates'; // choices are UnitedStates and MetricSystem.  TODO: Make it so user can choose?
@@ -122,6 +113,45 @@
             const distanceFormatter = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2, roundingMode: 'floor', style: 'unit', unit: distanceUnit });
             const speedFormatter = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2, roundingMode: 'floor', style: 'unit', unit: speedUnit });
             const numberFormatter = new Intl.NumberFormat(locale);
+            const calorieFormatter = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1, roundingMode: 'floor' });
+            const gramFormatter = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1, style: 'unit', unit: 'gram' });
+
+            function createExercisePeriod(label, stats) {
+                return {
+                    label,
+                    numActivities: numberFormatter.format(stats.numActivities),
+                    totalDistance: distanceFormatter.format(stats.totalDistance[measurementSystem].amount),
+                    totalMovingTime: stats.totalMovingTime,
+                    averageSpeed: speedFormatter.format(stats.averageSpeed[measurementSystem]?.amount ?? 0),
+                    averageDistancePerDay: distanceFormatter.format(stats.averageDistancePerDay[measurementSystem]?.amount ?? 0),
+                };
+            }
+
+            // Resolves to null on failure so that the exercise stats are still shown
+            async function fetchTodaysFood() {
+                try {
+                    const response = await fetch(`/api/food-diary?date=${today}&tz=${encodeURIComponent(localNow.zoneName)}`, {
+                        headers: { 'Accept': 'application/json' }
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`${response.status} ${response.statusText}`);
+                    }
+
+                    const summary = await response.json();
+
+                    return {
+                        foodCalories: calorieFormatter.format(summary.foodCalories),
+                        exerciseCalories: calorieFormatter.format(summary.exerciseCalories),
+                        netCalories: calorieFormatter.format(summary.netCalories),
+                        carbs: gramFormatter.format(summary.nutrition.totalCarbohydratesGrams ?? 0),
+                        protein: gramFormatter.format(summary.nutrition.proteinGrams ?? 0),
+                    };
+                } catch (err) {
+                    console.error("Exercise Tracking Analytics: Failed to fetch today's food:", err);
+                    return null;
+                }
+            }
 
             // Fetch Dashboard Data
             function fetchDashboardData() {
@@ -129,6 +159,8 @@
                 dashboardLoadingSpinner.style.display = 'flex';
 
                 console.log('Exercise Tracking Analytics: Fetching Dashboard data...');
+
+                const todaysFoodPromise = fetchTodaysFood();
 
                 // make the API call
                 fetch(`/api/activity-statistics?tz=${localNow.zoneName}`, {
@@ -143,18 +175,15 @@
                         const jsonResult = await response.json();
                         console.log('Exercise Tracking Analytics: Dashboard Data Fetch API Call Response JSON Data:', jsonResult);
 
-                        // Update Knockout View Model with data from API response
-                        // This includes things like rounding values to the desired number of decimal places, etc.
-                        dashboardViewModel.monthToDateStats.numActivities = numberFormatter.format(jsonResult.monthToDate.numActivities);
-                        dashboardViewModel.monthToDateStats.totalDistance = distanceFormatter.format(jsonResult.monthToDate.totalDistance[measurementSystem].amount);
-                        dashboardViewModel.monthToDateStats.totalMovingTime = jsonResult.monthToDate.totalMovingTime;
-                        dashboardViewModel.monthToDateStats.averageSpeed = speedFormatter.format(jsonResult.monthToDate.averageSpeed[measurementSystem]?.amount ?? 0);
-                        dashboardViewModel.monthToDateStats.averageDistancePerDay = distanceFormatter.format(jsonResult.monthToDate.averageDistancePerDay[measurementSystem]?.amount ?? 0);
-                        dashboardViewModel.yearToDateStats.numActivities = numberFormatter.format(jsonResult.yearToDate.numActivities);
-                        dashboardViewModel.yearToDateStats.totalDistance = distanceFormatter.format(jsonResult.yearToDate.totalDistance[measurementSystem].amount);
-                        dashboardViewModel.yearToDateStats.totalMovingTime = jsonResult.yearToDate.totalMovingTime;
-                        dashboardViewModel.yearToDateStats.averageSpeed = speedFormatter.format(jsonResult.yearToDate.averageSpeed[measurementSystem]?.amount ?? 0);
-                        dashboardViewModel.yearToDateStats.averageDistancePerDay = distanceFormatter.format(jsonResult.yearToDate.averageDistancePerDay[measurementSystem]?.amount ?? 0);
+                        // Luxon weeks start on Monday, matching the API
+                        const weekStart = localNow.startOf('week').toLocaleString({ weekday: 'long', month: 'long', day: 'numeric' }, { locale });
+
+                        dashboardViewModel.exercisePeriods = [
+                            createExercisePeriod(`This Week (since ${weekStart})`, jsonResult.weekToDate),
+                            createExercisePeriod(`${localNow.monthLong} ${localNow.year} Month to Date`, jsonResult.monthToDate),
+                            createExercisePeriod(`${localNow.year} Year to Date`, jsonResult.yearToDate),
+                        ];
+                        dashboardViewModel.todaysFood = await todaysFoodPromise;
 
                         // Hide the Spinner
                         dashboardLoadingSpinner.style.display = 'none';

@@ -35,15 +35,22 @@ namespace ExerciseTrackingAnalytics.BusinessLogic
                 localNow,
                 userTimeZone);
 
+            // Weeks start on Monday, as they do in Strava
+            var daysSinceMonday = ((int)localNow.DayOfWeek + 6) % 7;
+            var currentWeekStartUtc = localNow.Date.AddDays(-daysSinceMonday).ConvertToUtcFromTimeZone(userTimeZone);
             var currentMonthStartUtc = new DateTime(localNow.Year, localNow.Month, 1, 0, 0, 0).ConvertToUtcFromTimeZone(userTimeZone);
             var currentYearStartUtc = new DateTime(localNow.Year, 1, 1, 0, 0, 0).ConvertToUtcFromTimeZone(userTimeZone);
 
             try
             {
+                var weekToDateStatsRetrievalTask = _databaseRepository.GetActivityAggregateStatisticsAsync(userId, currentWeekStartUtc, utcNow);
                 var monthToDateStatsRetrievalTask = _databaseRepository.GetActivityAggregateStatisticsAsync(userId, currentMonthStartUtc, utcNow);
                 var yearToDateStatsRetrievalTask = _databaseRepository.GetActivityAggregateStatisticsAsync(userId, currentYearStartUtc, utcNow);
                 
-                await Task.WhenAll(monthToDateStatsRetrievalTask, yearToDateStatsRetrievalTask);
+                await Task.WhenAll(weekToDateStatsRetrievalTask, monthToDateStatsRetrievalTask, yearToDateStatsRetrievalTask);
+
+                var weekToDateStats = await weekToDateStatsRetrievalTask;
+                weekToDateStats.NumDays = (int)Math.Ceiling((utcNow - currentWeekStartUtc).TotalDays);
 
                 var monthToDateStats = await monthToDateStatsRetrievalTask;
                 monthToDateStats.NumDays = (int)Math.Ceiling((utcNow - currentMonthStartUtc).TotalDays);
@@ -53,6 +60,7 @@ namespace ExerciseTrackingAnalytics.BusinessLogic
 
                 var result = new ActivityDashboardData()
                 {
+                    WeekToDate = weekToDateStats,
                     MonthToDate = monthToDateStats,
                     YearToDate = yearToDateStats,
                 };

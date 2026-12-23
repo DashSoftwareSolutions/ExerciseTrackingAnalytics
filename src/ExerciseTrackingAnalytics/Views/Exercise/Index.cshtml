@@ -1,0 +1,209 @@
+@using ExerciseTrackingAnalytics.Models
+@model StatisticsPeriod
+
+@{
+    ViewData["Title"] = $"Exercise by {Model}";
+}
+
+<h3 class="display-6 fw-bold text-center mb-4">Exercise</h3>
+
+<ul class="nav nav-pills justify-content-center mb-4">
+    @foreach (var period in Enum.GetValues<StatisticsPeriod>())
+    {
+        <li class="nav-item">
+            <a class="nav-link @(period == Model ? "active" : "")" aria-current="@(period == Model ? "page" : null)" href="/exercise/@period.ToString().ToLowerInvariant()">@period</a>
+        </li>
+    }
+</ul>
+
+@* Loading Spinner while we're fetching the data *@
+<div id="exercise_page--loading_spinner" class="d-flex align-items-center justify-content-center" style="height: calc(100vh - 300px)">
+    <div class="spinner-border" role="status" style="width: 5rem; height: 5rem;">
+        <span class="visually-hidden">Loading...</span>
+    </div>
+</div>
+
+<div id="exercise_page--main_content_container" style="display: none">
+    <div class="alert alert-danger" role="alert" data-bind="visible: pageError, text: pageError"></div>
+
+    <div data-bind="visible: rows().length > 0">
+        <div class="card mb-4">
+            <h5 class="card-header" data-bind="text: chartTitle"></h5>
+            <div class="card-body">
+                <div style="position: relative; height: 320px;">
+                    <canvas id="exercise_page--chart" role="img" aria-label="Bar chart of distance per @Model.ToString().ToLowerInvariant().  The same values are listed in the table below."></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-body table-responsive">
+                <table class="table align-middle text-nowrap mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">@Model</th>
+                            <th scope="col" class="text-end">Activities</th>
+                            <th scope="col" class="text-end">Distance</th>
+                            <th scope="col" class="text-end">Moving Time</th>
+                            <th scope="col" class="text-end">Average Speed</th>
+                            @if (Model != StatisticsPeriod.Day)
+                            {
+                                <th scope="col" class="text-end">Average Distance / Day</th>
+                            }
+                            <th scope="col" class="text-end">Calories</th>
+                        </tr>
+                    </thead>
+                    <tbody data-bind="foreach: rows">
+                        <tr data-bind="css: { 'text-secondary': !hasActivities }">
+                            <td>
+                                <span data-bind="text: label"></span>
+                                <span class="badge text-bg-secondary" data-bind="visible: $index() === 0">So far</span>
+                            </td>
+                            <td class="text-end" data-bind="text: numActivities"></td>
+                            <td class="text-end" data-bind="text: totalDistance"></td>
+                            <td class="text-end" data-bind="text: totalMovingTime"></td>
+                            <td class="text-end" data-bind="text: averageSpeed"></td>
+                            @if (Model != StatisticsPeriod.Day)
+                            {
+                                <td class="text-end" data-bind="text: averageDistancePerDay"></td>
+                            }
+                            <td class="text-end" data-bind="text: totalCalories"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js" integrity="sha256-SERKgtTty1vsDxll+qzd4Y2cF9swY9BCq62i9wXJ9Uo=" crossorigin="anonymous"></script>
+    <script type="text/javascript">
+        (function () {
+            const period = '@Model';
+            const locale = 'en-US';
+            const loadingSpinner = document.getElementById('exercise_page--loading_spinner');
+            const mainContentContainer = document.getElementById('exercise_page--main_content_container');
+
+            const format = (date, options) => date.toLocaleString(options, { locale });
+            const monthAndDay = { month: 'short', day: 'numeric' };
+
+            // How each period is named in the table, and more briefly on the chart's axis
+            const periodLabels = {
+                Day: {
+                    long: (start) => format(start, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }),
+                    short: (start) => format(start, monthAndDay),
+                },
+                Week: {
+                    long: (start) => `${format(start, monthAndDay)} \u2013 ${format(start.endOf('week'), { ...monthAndDay, year: 'numeric' })}`,
+                    short: (start) => format(start, monthAndDay),
+                },
+                Month: {
+                    long: (start) => format(start, { month: 'long', year: 'numeric' }),
+                    short: (start) => format(start, { month: 'short', year: 'numeric' }),
+                },
+                Year: {
+                    long: (start) => `${start.year}`,
+                    short: (start) => `${start.year}`,
+                },
+            }[period];
+
+            const viewModel = {
+                pageError: ko.observable(''),
+                chartTitle: ko.observable(''),
+                rows: ko.observableArray([]), // newest first
+            };
+
+            async function fetchStatistics() {
+                try {
+                    const timeZone = encodeURIComponent(new luxon.SystemZone().name);
+                    const response = await fetch(`/api/activity-statistics/${period}?tz=${timeZone}`, { headers: { 'Accept': 'application/json' } });
+
+                    if (!response.ok) {
+                        viewModel.pageError(await getErrorMessage(response));
+                        return;
+                    }
+
+                    const rows = (await response.json()).map(({ periodStart, statistics }) => {
+                        const start = luxon.DateTime.fromISO(periodStart);
+
+                        return {
+                            ...formatExerciseStatistics(statistics),
+                            label: periodLabels.long(start),
+                            shortLabel: periodLabels.short(start),
+                            hasActivities: statistics.numActivities > 0,
+                            miles: statistics.totalDistance.UnitedStates.amount,
+                        };
+                    });
+
+                    viewModel.chartTitle(period === 'Year' ? 'Distance by Year' : `Distance, Last ${rows.length} ${period}s`);
+                    viewModel.rows([...rows].reverse());
+
+                    // The chart measures its container, so that has to be visible first
+                    showContent();
+                    drawChart(rows);
+                } catch (err) {
+                    console.error('Exercise Tracking Analytics: Failed to fetch exercise statistics:', err);
+                    viewModel.pageError('We were unable to load your exercise statistics.  Please try again.');
+                } finally {
+                    showContent();
+                }
+            }
+
+            function showContent() {
+                loadingSpinner.classList.replace('d-flex', 'd-none');
+                mainContentContainer.style.display = 'block';
+            }
+
+            function drawChart(rows) {
+                const textColor = '#6c757d'; // Bootstrap $gray-600
+
+                new Chart(document.getElementById('exercise_page--chart'), {
+                    type: 'bar',
+                    data: {
+                        labels: rows.map((row) => row.shortLabel),
+                        datasets: [{
+                            data: rows.map((row) => row.miles),
+                            backgroundColor: '#257de0',
+                            maxBarThickness: 24,
+                            borderRadius: 4,
+                        }],
+                    },
+                    options: {
+                        animation: false,
+                        maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
+                        scales: {
+                            x: {
+                                grid: { display: false },
+                                ticks: { color: textColor, maxRotation: 0, autoSkipPadding: 16 },
+                            },
+                            y: {
+                                beginAtZero: true,
+                                title: { display: true, text: 'Miles', color: textColor },
+                                grid: { color: '#e9ecef' }, // Bootstrap $gray-200
+                                ticks: { color: textColor },
+                            },
+                        },
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                displayColors: false,
+                                callbacks: {
+                                    title: ([item]) => rows[item.dataIndex].label,
+                                    label: (item) => [
+                                        `Distance: ${rows[item.dataIndex].totalDistance}`,
+                                        `Activities: ${rows[item.dataIndex].numActivities}`,
+                                    ],
+                                },
+                            },
+                        },
+                    },
+                });
+            }
+
+            ko.applyBindings(viewModel, mainContentContainer);
+            fetchStatistics();
+        })();
+    </script>
+}

@@ -127,3 +127,23 @@ function formatWeightSummary({ entries, goals, changeInPounds, poundsToGoal }) {
         toGoal,
     };
 }
+
+// Formats the statistics of a period from an /api/activity-statistics response
+const formatExerciseStatistics = (() => {
+    const locale = 'en-US'; // TODO: Make it user-selectable / settable by preferences, etc.
+    const measurementSystem = 'UnitedStates'; // choices are UnitedStates and MetricSystem.  TODO: Make it so user can choose?
+    const twoDecimals = { minimumFractionDigits: 2, maximumFractionDigits: 2, roundingMode: 'floor', style: 'unit' };
+    const distanceFormatter = new Intl.NumberFormat(locale, { ...twoDecimals, unit: 'mile' }); // TODO: Make the units dependent on `measurementSystem`
+    const speedFormatter = new Intl.NumberFormat(locale, { ...twoDecimals, unit: 'mile-per-hour' });
+    const numberFormatter = new Intl.NumberFormat(locale);
+    const calorieFormatter = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
+
+    return (statistics) => ({
+        numActivities: numberFormatter.format(statistics.numActivities),
+        totalDistance: distanceFormatter.format(statistics.totalDistance[measurementSystem].amount),
+        totalMovingTime: statistics.totalMovingTime,
+        averageSpeed: speedFormatter.format(statistics.averageSpeed[measurementSystem]?.amount ?? 0),
+        averageDistancePerDay: distanceFormatter.format(statistics.averageDistancePerDay[measurementSystem]?.amount ?? 0),
+        totalCalories: calorieFormatter.format(statistics.totalCalories),
+    });
+})();

@@ -9,6 +9,15 @@ namespace ExerciseTrackingAnalytics.Data.Repositories
             DateTime? dateRangeStartUtc,
             DateTime? dateRangeEndUtc);
 
+        /// <summary>
+        /// Gets statistics grouped by period in the user's time zone.  Periods without activities are not included.
+        /// </summary>
+        Task<IEnumerable<ActivityPeriodStatistics>> GetActivityStatisticsByPeriodAsync(
+            Guid userId,
+            StatisticsPeriod period,
+            string userTimeZone,
+            DateTime? dateRangeStartUtc);
+
         Task<UserActivity?> GetByIdAsync(long id);
 
         Task<UserActivity?> GetByExternalAppIdAsync(ExerciseTrackingApp externalApp, long externalAppActivityId);

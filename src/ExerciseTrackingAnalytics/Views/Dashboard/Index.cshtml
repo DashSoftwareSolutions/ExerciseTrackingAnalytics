@@ -91,7 +91,10 @@
         <!-- ko foreach: exercisePeriods -->
         <div class="col-lg-4">
             <div class="card h-100">
-                <h5 class="card-header" data-bind="text: label"></h5>
+                <div class="card-header d-flex align-items-center">
+                    <h5 class="mb-0 me-auto" data-bind="text: label"></h5>
+                    <a data-bind="attr: { href: url, 'aria-label': `More about ${label}` }">More</a>
+                </div>
                 <div class="card-body">
                     <div class="dashboard-stat">
                         <div class="text-secondary">Activities</div>
@@ -145,25 +148,8 @@
             };
 
             const locale = 'en-US'; // TODO: Make it user-selectable / settable by preferences, etc.
-            const measurementSystem = 'UnitedStates'; // choices are UnitedStates and MetricSystem.  TODO: Make it so user can choose?
-            const distanceUnit = 'mile'; // TODO: Make it data-driven and dependent on `measurementSystem`
-            const speedUnit = 'mile-per-hour';
-            const distanceFormatter = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2, roundingMode: 'floor', style: 'unit', unit: distanceUnit });
-            const speedFormatter = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2, roundingMode: 'floor', style: 'unit', unit: speedUnit });
-            const numberFormatter = new Intl.NumberFormat(locale);
             const calorieFormatter = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1, roundingMode: 'floor' });
             const gramFormatter = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1, style: 'unit', unit: 'gram' });
-
-            function createExercisePeriod(label, stats) {
-                return {
-                    label,
-                    numActivities: numberFormatter.format(stats.numActivities),
-                    totalDistance: distanceFormatter.format(stats.totalDistance[measurementSystem].amount),
-                    totalMovingTime: stats.totalMovingTime,
-                    averageSpeed: speedFormatter.format(stats.averageSpeed[measurementSystem]?.amount ?? 0),
-                    averageDistancePerDay: distanceFormatter.format(stats.averageDistancePerDay[measurementSystem]?.amount ?? 0),
-                };
-            }
 
             // Resolves to null on failure so that the exercise stats are still shown
             async function fetchTodaysFood() {
@@ -229,13 +215,10 @@
                         const jsonResult = await response.json();
                         console.log('Exercise Tracking Analytics: Dashboard Data Fetch API Call Response JSON Data:', jsonResult);
 
-                        // Luxon weeks start on Monday, matching the API
-                        const weekStart = localNow.startOf('week').toLocaleString({ month: 'short', day: 'numeric' }, { locale });
-
                         dashboardViewModel.exercisePeriods = [
-                            createExercisePeriod(`This Week (since ${weekStart})`, jsonResult.weekToDate),
-                            createExercisePeriod(`${localNow.monthLong} Month to Date`, jsonResult.monthToDate),
-                            createExercisePeriod(`${localNow.year} Year to Date`, jsonResult.yearToDate),
+                            { label: 'This Week', url: '/exercise/week', ...formatExerciseStatistics(jsonResult.weekToDate) },
+                            { label: `${localNow.monthLong} to Date`, url: '/exercise/month', ...formatExerciseStatistics(jsonResult.monthToDate) },
+                            { label: `${localNow.year} to Date`, url: '/exercise/year', ...formatExerciseStatistics(jsonResult.yearToDate) },
                         ];
                         dashboardViewModel.todaysFood = await todaysFoodPromise;
                         await weightPromise;

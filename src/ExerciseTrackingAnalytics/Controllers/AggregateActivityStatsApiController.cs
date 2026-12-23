@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http.Extensions;
 using Microsoft.AspNetCore.Mvc;
 using ExerciseTrackingAnalytics.BusinessLogic;
 using ExerciseTrackingAnalytics.Extensions;
+using ExerciseTrackingAnalytics.Models;
 using ExerciseTrackingAnalytics.ViewModels;
 using static ExerciseTrackingAnalytics.Constants;
 
@@ -56,6 +57,29 @@ namespace ExerciseTrackingAnalytics.Controllers
             }
 
             return Json(ActivityDashboardViewModel.FromModel(bizLogicResponse.Data!));
+        }
+
+        [HttpGet("{period}")]
+        public async Task<IActionResult> GetStatisticsByPeriod([FromRoute] StatisticsPeriod period, [FromQuery] string? tz)
+        {
+            var bizLogicResponse = await _businessLogic.GetActivityStatisticsByPeriodAsync(
+                HttpContext.User.GetUserId(),
+                period,
+                string.IsNullOrWhiteSpace(tz) ? DefaultTimeZoneId : tz);
+
+            if (!bizLogicResponse.IsSuccessful)
+            {
+                var httpResponseStatusNum = (int)bizLogicResponse.GetHttpStatus();
+
+                return Problem(
+                    bizLogicResponse.ErrorMessage,
+                    instance: HttpContext.Request.GetDisplayUrl(),
+                    statusCode: httpResponseStatusNum,
+                    title: "Error Fetching Exercise Statistics",
+                    type: $"https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/{httpResponseStatusNum}");
+            }
+
+            return Json(bizLogicResponse.Data!.Select(ActivityPeriodStatisticsViewModel.FromModel));
         }
     }
 }

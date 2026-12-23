@@ -31,6 +31,34 @@ namespace ExerciseTrackingAnalytics.Tests.BusinessLogic
             Assert.Equal((DateTimeOffset.Parse(expectedStartUtc).UtcDateTime, now), repository.Ranges[weekToDate]);
         }
 
+        [Theory]
+        [InlineData(StatisticsPeriod.Day, 30, "2026-11-24", "2026-12-23", 1)]
+        [InlineData(StatisticsPeriod.Week, 26, "2026-06-29", "2026-12-21", 3)]
+        [InlineData(StatisticsPeriod.Month, 24, "2025-01-01", "2026-12-01", 23)]
+        [InlineData(StatisticsPeriod.Year, 3, "2024-01-01", "2026-01-01", 357)]
+        public async Task By_Period_Fills_Gaps_Through_The_Current_Period(StatisticsPeriod period, int count, string firstStart, string lastStart, int daysSoFar)
+        {
+            // December 23, 2026 in Los Angeles, but already the 24th in UTC
+            var repository = new FakeUserActivityRepository();
+            repository.PeriodStatistics.Add(new() { PeriodStart = DateTime.Parse(firstStart), NumActivities = 4 });
+            var businessLogic = new ActivityAggregateStatisticsBusinessLogic(
+                repository,
+                NullLogger<ActivityAggregateStatisticsBusinessLogic>.Instance,
+                new FakeTimeProvider(new DateTime(2026, 12, 24, 5, 0, 0, DateTimeKind.Utc)));
+
+            var response = await businessLogic.GetActivityStatisticsByPeriodAsync(Guid.NewGuid(), period, "America/Los_Angeles");
+
+            Assert.True(response.IsSuccessful);
+            var results = response.Data!;
+            Assert.Equal(count, results.Count);
+            Assert.Equal(DateTime.Parse(firstStart), results[0].PeriodStart);
+            Assert.Equal(4, results[0].NumActivities);
+            Assert.Equal(DateTime.Parse(lastStart), results[^1].PeriodStart);
+            Assert.Equal(0, results[^1].NumActivities);
+            Assert.Equal(daysSoFar, results[^1].NumDays);
+            Assert.Equal((results[1].PeriodStart - results[0].PeriodStart).Days, results[0].NumDays);
+        }
+
         private class FakeTimeProvider(DateTime utcNow) : ITimeProvider
         {
             public DateTime Now => utcNow.ToLocalTime();
@@ -48,6 +76,11 @@ namespace ExerciseTrackingAnalytics.Tests.BusinessLogic
                 Ranges[statistics] = (dateRangeStartUtc, dateRangeEndUtc);
                 return Task.FromResult(statistics);
             }
+
+            public List<ActivityPeriodStatistics> PeriodStatistics { get; } = [];
+
+            public Task<IEnumerable<ActivityPeriodStatistics>> GetActivityStatisticsByPeriodAsync(Guid userId, StatisticsPeriod period, string userTimeZone, DateTime? dateRangeStartUtc) =>
+                Task.FromResult(PeriodStatistics.AsEnumerable());
 
             public Task<UserActivity?> GetByIdAsync(long id) => throw new NotImplementedException();
 

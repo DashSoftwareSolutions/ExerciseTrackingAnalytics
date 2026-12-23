@@ -11,5 +11,9 @@ namespace ExerciseTrackingAnalytics.Data.Repositories
         Task<IEnumerable<FoodDiaryEntry>> GetByUserAndDateRangeAsync(Guid userId, DateOnly startDate, DateOnly endDate);
 
         Task<FoodDiaryEntry> InsertAsync(FoodDiaryEntry foodDiaryEntry);
+
+        Task UpdateAsync(FoodDiaryEntry foodDiaryEntry);
+
+        Task DeleteAsync(FoodDiaryEntry foodDiaryEntry);
     }
 }

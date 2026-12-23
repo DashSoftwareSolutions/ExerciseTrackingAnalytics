@@ -105,12 +105,28 @@ namespace ExerciseTrackingAnalytics.Data
             modelBuilder.Entity<MasterFood>()
                 .HasIndex(mf => mf.BarcodeNormalized);
 
+            // The getters compute the normalized values, so EF must read the properties and not their (null) backing fields
+            modelBuilder.Entity<MasterFood>()
+                .Property(mf => mf.NameNormalized)
+                .UsePropertyAccessMode(PropertyAccessMode.Property);
+
+            modelBuilder.Entity<MasterFood>()
+                .Property(mf => mf.BarcodeNormalized)
+                .UsePropertyAccessMode(PropertyAccessMode.Property);
+
             // Food Diary Entry
             modelBuilder.Entity<FoodDiaryEntry>()
                 .Property(fde => fde.RecordInsertDateUtc)
                 .HasColumnType("TIMESTAMP")
                 .HasDefaultValueSql(GET_UTC_TIMESTAMP)
                 .ValueGeneratedOnAdd();
+
+            // Npgsql only accepts Kind = Unspecified for TIMESTAMP columns
+            modelBuilder.Entity<FoodDiaryEntry>()
+                .Property(fde => fde.RecordUpdateDateUtc)
+                .HasConversion(
+                    v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Unspecified) : v,
+                    v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : v);
 
             modelBuilder.Entity<FoodDiaryEntry>()
                 .Property(fde => fde.Meal)

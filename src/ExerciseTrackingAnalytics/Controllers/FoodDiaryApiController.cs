@@ -100,5 +100,47 @@ namespace ExerciseTrackingAnalytics.Controllers
 
             return Accepted();
         }
+
+        [HttpPut("{id:long}")]
+        public async Task<IActionResult> PutEntry([FromRoute] long id, [FromBody] FoodDiaryEntryUpdateRequestViewModel viewModel)
+        {
+            var contextUserId = HttpContext!.User.GetUserId();
+            var bizLogicResponse = await _foodDiaryBusinessLogic.UpdateFoodDiaryEntry(contextUserId, id, viewModel.TimeOfDay, viewModel.Meal, viewModel.NumServings);
+
+            if (!bizLogicResponse.IsSuccessful)
+            {
+                var httpResponseStatusNum = (int)bizLogicResponse.GetHttpStatus();
+
+                return Problem(
+                    bizLogicResponse.ErrorMessage,
+                    instance: HttpContext.Request.GetDisplayUrl(),
+                    statusCode: httpResponseStatusNum,
+                    title: "Error Updating Food Diary Entry",
+                    type: $"https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/{httpResponseStatusNum}");
+            }
+
+            return NoContent();
+        }
+
+        [HttpDelete("{id:long}")]
+        public async Task<IActionResult> DeleteEntry([FromRoute] long id)
+        {
+            var contextUserId = HttpContext!.User.GetUserId();
+            var bizLogicResponse = await _foodDiaryBusinessLogic.DeleteFoodDiaryEntry(contextUserId, id);
+
+            if (!bizLogicResponse.IsSuccessful)
+            {
+                var httpResponseStatusNum = (int)bizLogicResponse.GetHttpStatus();
+
+                return Problem(
+                    bizLogicResponse.ErrorMessage,
+                    instance: HttpContext.Request.GetDisplayUrl(),
+                    statusCode: httpResponseStatusNum,
+                    title: "Error Deleting Food Diary Entry",
+                    type: $"https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/{httpResponseStatusNum}");
+            }
+
+            return NoContent();
+        }
     }
 }

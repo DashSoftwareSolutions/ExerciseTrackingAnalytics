@@ -57,4 +57,4 @@ There is no separate lint step and no JS build. Migrations are not applied at st
 
 **Front end:** Knockout view models, Luxon for dates, and Bootstrap 5, written as inline scripts in each view's `Scripts` section. `wwwroot/js/site.js` holds shared code (the Strava sync modal). Libraries load from CDNs in `Views/Shared/_Layout.cshtml`; the local `~/lib` references there are commented out, so editing `libman.json` does not change what the pages load.
 
-The food diary's Add Food modal is unfinished: search and barcode scanning work, but the Create tab is a placeholder and Save does not call the existing `POST /api/food-diary` endpoint yet.
+The food diary's Add Food modal has three uses: add a searched food, create a new food, or edit an existing entry (`newFoodEntry.entryId` is set). New foods are always private to the user; `MasterFood.IsShared` is not used yet.

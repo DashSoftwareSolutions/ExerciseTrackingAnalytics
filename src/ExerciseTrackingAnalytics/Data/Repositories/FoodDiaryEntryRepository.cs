@@ -56,5 +56,18 @@ namespace ExerciseTrackingAnalytics.Data.Repositories
             return result
                 ?? throw new ExerciseTrackingAnalyticsAppException("Unable to save food diary entry");
         }
+
+        public async Task UpdateAsync(FoodDiaryEntry foodDiaryEntry)
+        {
+            foodDiaryEntry.RecordUpdateDateUtc = DateTime.UtcNow;
+            _db.FoodDiaryEntries!.Update(foodDiaryEntry);
+            await _db.SaveChangesAsync();
+        }
+
+        public async Task DeleteAsync(FoodDiaryEntry foodDiaryEntry)
+        {
+            _db.FoodDiaryEntries!.Remove(foodDiaryEntry);
+            await _db.SaveChangesAsync();
+        }
     }
 }

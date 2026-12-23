@@ -12,8 +12,11 @@ namespace ExerciseTrackingAnalytics.ViewModels
         [MaxLength(1024)]
         public string? Brand { get; set; }
 
+        [MaxLength(32)]
+        public string? Barcode { get; set; }
+
         [Required]
-        [Range(typeof(decimal), "1.00", "1000000.00", ErrorMessage = "{0} must be between {1} and {2}")]
+        [Range(typeof(decimal), "0.01", "1000000.00", ErrorMessage = "{0} must be between {1} and {2}")]
         public decimal ServingSize { get; set; } = 1.00m;
 
         [Required(AllowEmptyStrings = false)]
@@ -163,6 +166,8 @@ namespace ExerciseTrackingAnalytics.ViewModels
             {
                 Name = viewModel.Name.Trim(),
                 BrandName = viewModel.Brand?.Trim(),
+                Barcode = string.IsNullOrWhiteSpace(viewModel.Barcode) ? null : viewModel.Barcode.Trim(),
+                IsActive = true,
                 ServingSize = viewModel.ServingSize,
                 ServingSizeUnit = viewModel.ServingSizeUnit.Trim(),
                 Calories = viewModel.Calories,
@@ -197,6 +202,7 @@ namespace ExerciseTrackingAnalytics.ViewModels
                 ChromiumMicrograms = viewModel.ChromiumMicrograms,
                 CopperMicrograms = viewModel.CopperMicrograms,
                 IodineMicrograms = viewModel.IodineMicrograms,
+                IronMilligrams = viewModel.IronMilligrams,
                 MagnesiumMilligrams = viewModel.MagnesiumMilligrams,
                 ManganeseMilligrams = viewModel.ManganeseMilligrams,
                 MolybdenumMicrograms = viewModel.MolybdenumMicrograms,

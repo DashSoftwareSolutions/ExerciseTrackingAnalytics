@@ -1,4 +1,6 @@
-﻿using NodaTime;
+﻿using Microsoft.EntityFrameworkCore;
+using NodaTime;
+using Npgsql;
 using ExerciseTrackingAnalytics.Data.Repositories;
 using ExerciseTrackingAnalytics.Models;
 using static ExerciseTrackingAnalytics.Constants;
@@ -28,32 +30,76 @@ namespace ExerciseTrackingAnalytics.BusinessLogic
         {
             try
             {
-                MasterFood? food;
-
                 if (foodDiaryEntry.FoodId > 0)
                 {
-                    food = await _masterFoodRepository.GetByIdAsync(foodDiaryEntry.FoodId);
+                    var food = await _masterFoodRepository.GetByIdAsync(foodDiaryEntry.FoodId);
 
-                    if (food == null)
+                    // Private foods can only be used by their owner
+                    if (food == null || (food.OwnerUserId.HasValue && food.OwnerUserId != foodDiaryEntry.OwnerUserId))
                         return new(ErrorType.RequestNotValid, $"Food ID {foodDiaryEntry.FoodId} was not found.");
+
+                    foodDiaryEntry.Food = food;
                 }
-                else if (foodDiaryEntry.Food != null)
-                {
-                    food = await _masterFoodRepository.InsertAsync(foodDiaryEntry.Food);
-                }
-                else
+                else if (foodDiaryEntry.Food == null)
                 {
                     return new(ErrorType.RequestNotValid, $"Either 'food' or 'foodId' is required.");
                 }
 
-                foodDiaryEntry.FoodId = food.Id;
+                // A new food is inserted along with the entry, so either both are saved or neither is
                 var savedEntry = await _foodDiaryEntryRepository.InsertAsync(foodDiaryEntry);
                 return new(savedEntry);
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+            {
+                _logger.LogWarning(ex, "Food diary entry conflicts with an existing food");
+                return new(ErrorType.Conflict, $"You already have a food named '{foodDiaryEntry.Food?.Name}'.  Please search for it, or use a different name.");
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to create food diary entry");
                 return new(ErrorType.RuntimeException, "We're sorry.  We were unable to save your food diary entry due to an internal error.  Please try your request again.  If the problem persists, please contact support.");
+            }
+        }
+
+        public async Task<BusinessLogicResponse<FoodDiaryEntry>> UpdateFoodDiaryEntry(Guid userId, long foodDiaryEntryId, TimeSpan timeOfDay, MealType meal, decimal numServings)
+        {
+            try
+            {
+                var entry = await _foodDiaryEntryRepository.GetByIdAsync(foodDiaryEntryId);
+
+                if (entry == null || entry.OwnerUserId != userId)
+                    return new(ErrorType.RequestedEntityNotFound, $"Food diary entry ID {foodDiaryEntryId} was not found.");
+
+                entry.TimeOfDay = timeOfDay;
+                entry.Meal = meal;
+                entry.NumServings = numServings;
+
+                await _foodDiaryEntryRepository.UpdateAsync(entry);
+                return new(entry);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to update food diary entry {foodDiaryEntryId}", foodDiaryEntryId);
+                return new(ErrorType.RuntimeException, "We're sorry.  We were unable to update your food diary entry due to an internal error.  Please try your request again.  If the problem persists, please contact support.");
+            }
+        }
+
+        public async Task<BusinessLogicResponse> DeleteFoodDiaryEntry(Guid userId, long foodDiaryEntryId)
+        {
+            try
+            {
+                var entry = await _foodDiaryEntryRepository.GetByIdAsync(foodDiaryEntryId);
+
+                if (entry == null || entry.OwnerUserId != userId)
+                    return new(ErrorType.RequestedEntityNotFound, $"Food diary entry ID {foodDiaryEntryId} was not found.");
+
+                await _foodDiaryEntryRepository.DeleteAsync(entry);
+                return new();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to delete food diary entry {foodDiaryEntryId}", foodDiaryEntryId);
+                return new(ErrorType.RuntimeException, "We're sorry.  We were unable to delete your food diary entry due to an internal error.  Please try your request again.  If the problem persists, please contact support.");
             }
         }
 

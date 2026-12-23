@@ -27,7 +27,7 @@ namespace ExerciseTrackingAnalytics.Models
         public string? BrandName { get; set; }
 
         [Required]
-        [Range(typeof(decimal), "1.00", "1000000.00", ErrorMessage = "{0} must be between {1} and {2}")]
+        [Range(typeof(decimal), "0.01", "1000000.00", ErrorMessage = "{0} must be between {1} and {2}")]
         public decimal ServingSize { get; set; } = 1.00m;
 
         [Required(AllowEmptyStrings = false)]

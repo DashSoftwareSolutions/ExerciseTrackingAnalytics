@@ -40,7 +40,7 @@
         You have no food and exercise data for this date.
     </div>
     <div id="food_diary_page--data_container" class="mt-5" data-bind="visible: hasAnyData">
-        @* Calorie Summary *@
+        @* Daily Summary *@
         <div class="card">
             <h5 class="card-header">
                 Summary
@@ -57,6 +57,16 @@
                 <div class="food_diary_page--summary-stat">
                     <div class="text-secondary small">Net Calories</div>
                     <div class="fs-4 fw-bold" data-bind="text: netCaloriesFormatted"></div>
+                </div>
+            </div>
+            <div class="card-body border-top d-flex flex-wrap justify-content-center text-center">
+                <div class="food_diary_page--summary-stat">
+                    <div class="text-secondary small">Total Carbs</div>
+                    <div class="fs-4 fw-bold" data-bind="text: carbsFormatted"></div>
+                </div>
+                <div class="food_diary_page--summary-stat">
+                    <div class="text-secondary small">Total Protein</div>
+                    <div class="fs-4 fw-bold" data-bind="text: proteinFormatted"></div>
                 </div>
             </div>
         </div>
@@ -94,9 +104,19 @@
                     <!-- /ko -->
                 </div>
             </div>
-            <div class="card-footer d-flex">
-                <div class="fw-bold me-auto">TOTAL CALORIES:</div>
-                <div class="fw-bold" data-bind="text: totalCaloriesFormatted"></div>
+            <div class="card-footer">
+                <div class="d-flex fw-bold">
+                    <div class="me-auto">TOTAL CALORIES:</div>
+                    <div data-bind="text: totalCaloriesFormatted"></div>
+                </div>
+                <div class="d-flex">
+                    <div class="me-auto">Total Carbs:</div>
+                    <div data-bind="text: totalCarbsFormatted"></div>
+                </div>
+                <div class="d-flex">
+                    <div class="me-auto">Total Protein:</div>
+                    <div data-bind="text: totalProteinFormatted"></div>
+                </div>
             </div>
         </div>
         <!-- /ko -->
@@ -378,6 +398,7 @@
             const measurementSystem = 'UnitedStates'; // choices are UnitedStates and MetricSystem.  TODO: Make it so user can choose?
             const distanceUnit = 'mile'; // TODO: Make it data-driven and dependent on `measurementSystem`
             const calorieFormatter = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1, roundingMode: 'floor' });
+            const gramFormatter = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1, style: 'unit', unit: 'gram' });
             const distanceFormatter = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2, roundingMode: 'floor', style: 'unit', unit: distanceUnit });
 
             // Define Knockout View Model
@@ -391,12 +412,18 @@
                 self.foodCaloriesFormatted = ko.computed(() => calorieFormatter.format(self.foodCalories()));
                 self.netCalories = ko.observable(0);
                 self.netCaloriesFormatted = ko.computed(() => calorieFormatter.format(self.netCalories()));
+                self.carbsGrams = ko.observable(0);
+                self.carbsFormatted = ko.computed(() => gramFormatter.format(self.carbsGrams()));
+                self.proteinGrams = ko.observable(0);
+                self.proteinFormatted = ko.computed(() => gramFormatter.format(self.proteinGrams()));
 
                 // Specifics
                 self.exerciseEntries = ko.observableArray([]);
 
                 const createMeal = (meal, label, isAlwaysShown = true) => {
                     const totalCalories = ko.observable(0);
+                    const totalCarbsGrams = ko.observable(0);
+                    const totalProteinGrams = ko.observable(0);
 
                     return {
                         meal,
@@ -405,6 +432,10 @@
                         containerId: `food_diary_page--${meal.toLowerCase()}_details_container`,
                         totalCalories,
                         totalCaloriesFormatted: ko.computed(() => calorieFormatter.format(totalCalories())),
+                        totalCarbsGrams,
+                        totalCarbsFormatted: ko.computed(() => gramFormatter.format(totalCarbsGrams())),
+                        totalProteinGrams,
+                        totalProteinFormatted: ko.computed(() => gramFormatter.format(totalProteinGrams())),
                         foods: ko.observableArray([]),
                     };
                 };
@@ -522,6 +553,8 @@
                         foodDiaryViewModel.exerciseCalories(jsonResult.exerciseCalories);
                         foodDiaryViewModel.foodCalories(jsonResult.foodCalories);
                         foodDiaryViewModel.netCalories(jsonResult.netCalories);
+                        foodDiaryViewModel.carbsGrams(jsonResult.nutrition.totalCarbohydratesGrams ?? 0);
+                        foodDiaryViewModel.proteinGrams(jsonResult.nutrition.proteinGrams ?? 0);
 
                         foodDiaryViewModel.exerciseEntries(jsonResult.exercise.map((item) => ({
                             ...item,
@@ -537,6 +570,8 @@
                         foodDiaryViewModel.meals.forEach((mealViewModel) => {
                             const meal = jsonResult.meals.find((m) => m.meal === mealViewModel.meal);
                             mealViewModel.totalCalories(meal?.totalCalories ?? 0);
+                            mealViewModel.totalCarbsGrams(meal?.nutrition.totalCarbohydratesGrams ?? 0);
+                            mealViewModel.totalProteinGrams(meal?.nutrition.proteinGrams ?? 0);
                             mealViewModel.foods((meal?.foods ?? []).map((food) => ({
                                 ...food,
                                 meal: meal.meal,

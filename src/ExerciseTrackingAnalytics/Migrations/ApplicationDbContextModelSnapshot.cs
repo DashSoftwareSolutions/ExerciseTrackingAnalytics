@@ -17,7 +17,7 @@ namespace ExerciseTrackingAnalytics.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "6.0.18")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -567,6 +567,72 @@ namespace ExerciseTrackingAnalytics.Migrations
                     b.ToTable("UserActivities");
                 });
 
+            modelBuilder.Entity("ExerciseTrackingAnalytics.Models.WeightEntry", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("RecordInsertDateUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TIMESTAMP")
+                        .HasDefaultValueSql("now() AT TIME ZONE 'UTC'");
+
+                    b.Property<TimeSpan?>("TimeOfDay")
+                        .HasColumnType("interval");
+
+                    b.Property<decimal>("WeightInPounds")
+                        .HasColumnType("NUMERIC(5,1)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerUserId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("WeightEntries");
+                });
+
+            modelBuilder.Entity("ExerciseTrackingAnalytics.Models.WeightGoal", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("RecordInsertDateUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TIMESTAMP")
+                        .HasDefaultValueSql("now() AT TIME ZONE 'UTC'");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("TargetDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("TargetWeightInPounds")
+                        .HasColumnType("NUMERIC(5,1)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerUserId", "StartDate")
+                        .IsUnique();
+
+                    b.ToTable("WeightGoals");
+                });
+
             modelBuilder.Entity("ExerciseTrackingAnalytics.Models.FoodDiaryEntry", b =>
                 {
                     b.HasOne("ExerciseTrackingAnalytics.Models.MasterFood", "Food")
@@ -675,6 +741,28 @@ namespace ExerciseTrackingAnalytics.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("ExerciseTrackingAnalytics.Models.WeightEntry", b =>
+                {
+                    b.HasOne("ExerciseTrackingAnalytics.Models.Identity.ApplicationUser", "OwnerUser")
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("OwnerUser");
+                });
+
+            modelBuilder.Entity("ExerciseTrackingAnalytics.Models.WeightGoal", b =>
+                {
+                    b.HasOne("ExerciseTrackingAnalytics.Models.Identity.ApplicationUser", "OwnerUser")
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("OwnerUser");
                 });
 
             modelBuilder.Entity("ExerciseTrackingAnalytics.Models.Identity.ApplicationUser", b =>

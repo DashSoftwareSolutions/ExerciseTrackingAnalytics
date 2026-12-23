@@ -105,6 +105,7 @@ builder.Services.Configure<StravaWebhookOptions>(options =>
 builder.Services.AddScoped<IUserActivityRepository, UserActivityRepository>();
 builder.Services.AddScoped<IMasterFoodRepository, MasterFoodRepository>();
 builder.Services.AddScoped<IFoodDiaryEntryRepository, FoodDiaryEntryRepository>();
+builder.Services.AddScoped<IWeightRepository, WeightRepository>();
 
 // Time Provider
 builder.Services.AddSingleton<ITimeProvider, ExerciseTrackingAnalytics.Services.Time.TimeProvider>();
@@ -113,6 +114,7 @@ builder.Services.AddSingleton<ITimeProvider, ExerciseTrackingAnalytics.Services.
 builder.Services.AddScoped<IActivityAggregateStatisticsBusinessLogic, ActivityAggregateStatisticsBusinessLogic>();
 builder.Services.AddScoped<IFoodDiaryBusinessLogic, FoodDiaryBusinessLogic>();
 builder.Services.AddScoped<IMasterFoodBusinessLogic, MasterFoodBusinessLogic>();
+builder.Services.AddScoped<IWeightBusinessLogic, WeightBusinessLogic>();
 
 // ASP.NET MVC Stuff
 builder.Services

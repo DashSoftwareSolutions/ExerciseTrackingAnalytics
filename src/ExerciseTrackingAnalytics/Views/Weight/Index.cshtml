@@ -1,0 +1,432 @@
+@{
+    ViewData["Title"] = "Weight";
+}
+
+<h3 class="display-6 fw-bold text-center mb-4">Weight</h3>
+
+@* Loading Spinner while we're fetching the data *@
+<div id="weight_page--loading_spinner" class="align-items-center justify-content-center" style="display: none !important; height: calc(100vh - 250px)">
+    <div class="spinner-border" role="status" style="width: 5rem; height: 5rem;">
+        <span class="visually-hidden">Loading...</span>
+    </div>
+</div>
+
+<div id="weight_page--main_content_container" style="display: none">
+    <div class="alert alert-danger" role="alert" data-bind="visible: pageError, text: pageError"></div>
+
+    <div class="row g-4">
+        @* Log a weigh-in *@
+        <div class="col-lg-6">
+            <form class="card h-100" data-bind="submit: saveEntry">
+                <h5 class="card-header" data-bind="text: entryForm.isEditing() ? 'Edit Weight' : 'Log Weight'"></h5>
+                <div class="card-body">
+                    <div class="row g-3 align-items-end">
+                        <div class="col-sm-4">
+                            <label for="weight_page--entry_weight" class="form-label">Weight (lb)</label>
+                            <input type="number" class="form-control" id="weight_page--entry_weight" min="1" max="2000" step="0.1" required data-bind="textInput: entryForm.weight" />
+                        </div>
+                        <div class="col-sm-4">
+                            <label for="weight_page--entry_date" class="form-label">Date</label>
+                            <input type="date" class="form-control" id="weight_page--entry_date" required data-bind="value: entryForm.date, disable: entryForm.isEditing, attr: { max: today }" />
+                        </div>
+                        <div class="col-sm-4">
+                            <label for="weight_page--entry_time" class="form-label">Time (optional)</label>
+                            <input type="time" class="form-control" id="weight_page--entry_time" data-bind="value: entryForm.timeOfDay" />
+                        </div>
+                    </div>
+                    <div class="text-secondary small mt-2" data-bind="visible: replacedEntryMessage, text: replacedEntryMessage"></div>
+                    <button type="submit" class="btn btn-primary mt-3" data-bind="disable: isSaving">Save</button>
+                    <button type="button" class="btn btn-link mt-3" data-bind="visible: entryForm.isEditing, click: resetEntryForm">Cancel</button>
+                </div>
+            </form>
+        </div>
+
+        @* Set a goal *@
+        <div class="col-lg-6">
+            <form class="card h-100" data-bind="submit: saveGoal">
+                <h5 class="card-header">Set a Goal</h5>
+                <div class="card-body">
+                    <div class="row g-3 align-items-end">
+                        <div class="col-sm-4">
+                            <label for="weight_page--goal_weight" class="form-label">Goal weight (lb)</label>
+                            <input type="number" class="form-control" id="weight_page--goal_weight" min="1" max="2000" step="0.1" required data-bind="textInput: goalForm.weight" />
+                        </div>
+                        <div class="col-sm-4">
+                            <label for="weight_page--goal_start_date" class="form-label">Starting</label>
+                            <input type="date" class="form-control" id="weight_page--goal_start_date" required data-bind="value: goalForm.startDate, attr: { max: today }" />
+                        </div>
+                        <div class="col-sm-4">
+                            <label for="weight_page--goal_target_date" class="form-label">Reach by (optional)</label>
+                            <input type="date" class="form-control" id="weight_page--goal_target_date" data-bind="value: goalForm.targetDate, attr: { min: goalForm.startDate }" />
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary mt-3" data-bind="disable: isSaving">Save</button>
+                </div>
+            </form>
+        </div>
+
+        @* Summary and trend *@
+        <div class="col-12" data-bind="visible: entries().length > 0">
+            <div class="card">
+                <h5 class="card-header">Progress</h5>
+                <div class="card-body row g-3 text-center" data-bind="with: summary">
+                    <div class="col-6 col-lg-3">
+                        <div class="text-secondary small" data-bind="text: `Current (${currentDate})`"></div>
+                        <div class="fs-4 fw-bold" data-bind="text: current"></div>
+                    </div>
+                    <div class="col-6 col-lg-3">
+                        <div class="text-secondary small" data-bind="text: `Change since ${firstDate}`"></div>
+                        <div class="fs-4 fw-bold" data-bind="text: change"></div>
+                    </div>
+                    <div class="col-6 col-lg-3">
+                        <div class="text-secondary small" data-bind="text: goalLabel"></div>
+                        <div class="fs-4 fw-bold" data-bind="text: goal"></div>
+                    </div>
+                    <div class="col-6 col-lg-3">
+                        <div class="text-secondary small">Left to Goal</div>
+                        <div class="fs-4 fw-bold" data-bind="text: toGoal"></div>
+                    </div>
+                </div>
+                <div class="card-body border-top">
+                    <div style="position: relative; height: 320px;">
+                        <canvas id="weight_page--chart" role="img" aria-label="Line chart of weight over time with the goal weight.  The same values are listed in the tables below."></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @* Weigh-ins, newest first *@
+        <div class="col-lg-7">
+            <div class="card">
+                <h5 class="card-header">Weigh-Ins</h5>
+                <div class="card-body">
+                    <div data-bind="hidden: entries().length > 0">No weigh-ins yet.</div>
+                    <div class="table-responsive" style="max-height: 480px;" data-bind="visible: entries().length > 0">
+                        <table class="table align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Date</th>
+                                    <th scope="col">Time</th>
+                                    <th scope="col" class="text-end">Weight</th>
+                                    <th scope="col"><span class="visually-hidden">Actions</span></th>
+                                </tr>
+                            </thead>
+                            <tbody data-bind="foreach: entries">
+                                <tr>
+                                    <td data-bind="text: dateFormatted"></td>
+                                    <td data-bind="text: timeOfDayFormatted"></td>
+                                    <td class="text-end text-nowrap" data-bind="text: weightFormatted"></td>
+                                    <td class="text-end text-nowrap">
+                                        <button type="button" class="btn btn-sm btn-link p-1" data-bind="click: $root.editEntry, attr: { 'aria-label': 'Edit ' + dateFormatted }"><i class="bi bi-pencil"></i></button>
+                                        <button type="button" class="btn btn-sm btn-link text-danger p-1" data-bind="click: $root.deleteEntry, attr: { 'aria-label': 'Delete ' + dateFormatted }"><i class="bi bi-trash"></i></button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @* Goals, newest first *@
+        <div class="col-lg-5">
+            <div class="card">
+                <h5 class="card-header">Goals</h5>
+                <div class="card-body">
+                    <div data-bind="hidden: goals().length > 0">No goals yet.</div>
+                    <table class="table align-middle mb-0" data-bind="visible: goals().length > 0">
+                        <thead>
+                            <tr>
+                                <th scope="col">Starting</th>
+                                <th scope="col">Reach by</th>
+                                <th scope="col" class="text-end">Goal</th>
+                                <th scope="col"><span class="visually-hidden">Actions</span></th>
+                            </tr>
+                        </thead>
+                        <tbody data-bind="foreach: goals">
+                            <tr>
+                                <td>
+                                    <span data-bind="text: dateFormatted"></span>
+                                    <span class="badge text-bg-secondary" data-bind="visible: $index() === 0">Current</span>
+                                </td>
+                                <td data-bind="text: targetDateFormatted"></td>
+                                <td class="text-end text-nowrap" data-bind="text: weightFormatted"></td>
+                                <td class="text-end">
+                                    <button type="button" class="btn btn-sm btn-link text-danger p-1" data-bind="click: $root.deleteGoal, attr: { 'aria-label': 'Delete goal starting ' + dateFormatted }"><i class="bi bi-trash"></i></button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js" integrity="sha256-SERKgtTty1vsDxll+qzd4Y2cF9swY9BCq62i9wXJ9Uo=" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-luxon@1.3.1/dist/chartjs-adapter-luxon.umd.min.js" integrity="sha256-qk+I9RaF57Ium9VLcn0ZYWjuhbjOXOCCwBl+xnaXa1s=" crossorigin="anonymous"></script>
+    <script type="text/javascript">
+        (function () {
+            const loadingSpinner = document.getElementById('weight_page--loading_spinner');
+            const mainContentContainer = document.getElementById('weight_page--main_content_container');
+            const chartCanvas = document.getElementById('weight_page--chart');
+            const today = luxon.DateTime.local().toISODate();
+            let chart = null;
+
+            const formatDate = (isoDate) => luxon.DateTime.fromISO(isoDate).toLocaleString(luxon.DateTime.DATE_MED, { locale: 'en-US' });
+
+            function WeightViewModel() {
+                const self = this;
+
+                self.today = today;
+                self.pageError = ko.observable('');
+                self.isSaving = ko.observable(false);
+                self.entries = ko.observableArray([]); // newest first
+                self.goals = ko.observableArray([]); // newest first
+                self.summary = ko.observable(null);
+
+                self.entryForm = {
+                    isEditing: ko.observable(false),
+                    date: ko.observable(today),
+                    timeOfDay: ko.observable(''),
+                    weight: ko.observable(''),
+                };
+
+                self.goalForm = {
+                    startDate: ko.observable(today),
+                    targetDate: ko.observable(''),
+                    weight: ko.observable(''),
+                };
+
+                self.replacedEntryMessage = ko.computed(() => {
+                    const existingEntry = self.entries().find((entry) => entry.date === self.entryForm.date());
+
+                    return existingEntry && !self.entryForm.isEditing() ?
+                        `Saving will replace the ${existingEntry.weightFormatted} already logged for this date.` :
+                        '';
+                });
+
+                self.resetEntryForm = () => {
+                    self.entryForm.isEditing(false);
+                    self.entryForm.date(today);
+                    self.entryForm.timeOfDay('');
+                    self.entryForm.weight('');
+                };
+
+                self.editEntry = (entry) => {
+                    self.entryForm.isEditing(true);
+                    self.entryForm.date(entry.date);
+                    self.entryForm.timeOfDay(entry.timeOfDay?.slice(0, 5) ?? '');
+                    self.entryForm.weight(entry.weightInPounds);
+                    document.getElementById('weight_page--entry_weight').focus();
+                };
+
+                self.saveEntry = async () => {
+                    const { date, timeOfDay, weight } = self.entryForm;
+
+                    const isSaved = await sendRequest('PUT', `entries/${date()}`, {
+                        timeOfDay: timeOfDay() ? `${timeOfDay().slice(0, 5)}:00` : null,
+                        weightInPounds: Number(weight()),
+                    });
+
+                    if (isSaved) {
+                        self.resetEntryForm();
+                    }
+                };
+
+                self.deleteEntry = async (entry) => {
+                    if (!window.confirm(`Delete your weight for ${entry.dateFormatted}?`)) {
+                        return;
+                    }
+
+                    if (await sendRequest('DELETE', `entries/${entry.date}`)) {
+                        self.resetEntryForm();
+                    }
+                };
+
+                self.saveGoal = async () => {
+                    const isSaved = await sendRequest('PUT', `goals/${self.goalForm.startDate()}`, {
+                        targetDate: self.goalForm.targetDate() || null,
+                        targetWeightInPounds: Number(self.goalForm.weight()),
+                    });
+
+                    if (isSaved) {
+                        self.goalForm.startDate(today);
+                        self.goalForm.targetDate('');
+                        self.goalForm.weight('');
+                    }
+                };
+
+                self.deleteGoal = async (goal) => {
+                    if (window.confirm(`Delete your ${goal.weightFormatted} goal?`)) {
+                        await sendRequest('DELETE', `goals/${goal.startDate}`);
+                    }
+                };
+            }
+
+            const viewModel = new WeightViewModel();
+
+            // Saves or deletes, and then reloads the page's data.  Resolves to whether the request succeeded.
+            async function sendRequest(method, path, body) {
+                viewModel.pageError('');
+                viewModel.isSaving(true);
+
+                try {
+                    const response = await fetch(`/api/weight/${path}`, {
+                        method,
+                        headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+                        body: body ? JSON.stringify(body) : undefined,
+                    });
+
+                    if (!response.ok) {
+                        viewModel.pageError(await getErrorMessage(response));
+                        return false;
+                    }
+
+                    await fetchWeightHistory();
+                    return true;
+                } catch (err) {
+                    console.error('Exercise Tracking Analytics: Weight request failed:', err);
+                    viewModel.pageError('Something went wrong.  Please try again.');
+                    return false;
+                } finally {
+                    viewModel.isSaving(false);
+                }
+            }
+
+            async function fetchWeightHistory() {
+                try {
+                    const response = await fetch('/api/weight', { headers: { 'Accept': 'application/json' } });
+
+                    if (!response.ok) {
+                        viewModel.pageError(await getErrorMessage(response));
+                        return;
+                    }
+
+                    const history = await response.json();
+
+                    viewModel.summary(formatWeightSummary(history));
+                    viewModel.entries(history.entries.map((entry) => ({
+                        ...entry,
+                        dateFormatted: formatDate(entry.date),
+                        timeOfDayFormatted: entry.timeOfDay ? luxon.DateTime.fromISO(entry.timeOfDay).toLocaleString({ timeStyle: 'short' }) : '',
+                        weightFormatted: poundsFormatter.format(entry.weightInPounds),
+                    })).reverse());
+                    viewModel.goals(history.goals.map((goal) => ({
+                        ...goal,
+                        dateFormatted: formatDate(goal.startDate),
+                        targetDateFormatted: goal.targetDate ? formatDate(goal.targetDate) : '',
+                        weightFormatted: poundsFormatter.format(goal.targetWeightInPounds),
+                    })).reverse());
+
+                    // The chart measures its container, so that has to be visible first
+                    loadingSpinner.style.display = 'none';
+                    mainContentContainer.style.display = 'block';
+                    drawChart(history);
+                } catch (err) {
+                    console.error('Exercise Tracking Analytics: Failed to fetch weight history:', err);
+                    viewModel.pageError('We were unable to load your weight history.  Please try again.');
+                } finally {
+                    loadingSpinner.style.display = 'none';
+                    mainContentContainer.style.display = 'block';
+                }
+            }
+
+            // Points for a stepped line.  Dates are YYYY-MM-DD strings, so they can be compared directly.
+            function getGoalPoints(goals, chartStart, chartEnd) {
+                const points = goals
+                    .filter((goal, i) => goal.startDate <= chartEnd && !(goals[i + 1]?.startDate <= chartStart))
+                    .map((goal) => ({ x: goal.startDate < chartStart ? chartStart : goal.startDate, y: goal.targetWeightInPounds }));
+
+                return points.length > 0 ? [...points, { x: chartEnd, y: points.at(-1).y }] : points;
+            }
+
+            function drawChart({ entries, goals }) {
+                chart?.destroy();
+                chart = null;
+
+                if (entries.length === 0) {
+                    return;
+                }
+
+                const chartStart = entries[0].date;
+                const chartEnd = entries.at(-1).date > today ? entries.at(-1).date : today;
+                const goalPoints = getGoalPoints(goals, chartStart, chartEnd);
+                const textColor = '#6c757d'; // Bootstrap $gray-600
+                const gridColor = '#e9ecef'; // Bootstrap $gray-200
+                const weightColor = '#257de0';
+
+                chart = new Chart(chartCanvas, {
+                    type: 'line',
+                    data: {
+                        datasets: [
+                            {
+                                label: 'Weight',
+                                data: entries.map((entry) => ({ x: entry.date, y: entry.weightInPounds })),
+                                borderColor: weightColor,
+                                backgroundColor: weightColor,
+                                borderWidth: 2,
+                                pointRadius: entries.length > 60 ? 0 : 5,
+                                pointHoverRadius: 6,
+                                pointBorderColor: '#fff',
+                                pointBorderWidth: 2,
+                            },
+                            {
+                                label: 'Goal',
+                                data: goalPoints,
+                                stepped: true,
+                                borderColor: textColor,
+                                borderWidth: 1.5,
+                                borderDash: [6, 4],
+                                pointRadius: 0,
+                                pointHoverRadius: 0,
+                            },
+                        ],
+                    },
+                    options: {
+                        animation: false,
+                        maintainAspectRatio: false,
+                        interaction: { mode: 'nearest', axis: 'x', intersect: false },
+                        scales: {
+                            x: {
+                                type: 'time',
+                                time: { minUnit: 'day', tooltipFormat: 'DD' },
+                                grid: { display: false },
+                                ticks: { color: textColor, maxRotation: 0, autoSkipPadding: 16 },
+                            },
+                            y: {
+                                title: { display: true, text: 'Pounds', color: textColor },
+                                grace: '5%',
+                                grid: { color: gridColor },
+                                ticks: { color: textColor, precision: 0 },
+                            },
+                        },
+                        plugins: {
+                            legend: {
+                                display: goalPoints.length > 0,
+                                align: 'end',
+                                labels: { color: textColor, boxWidth: 24, boxHeight: 0 }, // zero height draws each key as a line
+                            },
+                            tooltip: {
+                                displayColors: false,
+                                filter: (item) => item.datasetIndex === 0,
+                                callbacks: {
+                                    label: (item) => `Weight: ${poundsFormatter.format(item.parsed.y)}`,
+                                    afterBody: ([item]) => {
+                                        const goal = item && goals.findLast((g) => g.startDate <= item.raw.x);
+                                        return goal ? `Goal: ${poundsFormatter.format(goal.targetWeightInPounds)}` : '';
+                                    },
+                                },
+                            },
+                        },
+                    },
+                });
+            }
+
+            ko.applyBindings(viewModel, mainContentContainer);
+            loadingSpinner.style.display = 'flex';
+            fetchWeightHistory();
+        })();
+    </script>
+}

@@ -515,18 +515,6 @@
 
             const foodDiaryViewModel = new FoodDiaryViewModel();
 
-            async function getErrorMessage(response) {
-                const defaultMessage = 'Something went wrong.  Please try again.';
-
-                try {
-                    const problem = await response.json();
-                    const validationErrors = Object.values(problem.errors ?? {}).flat();
-                    return validationErrors.length ? validationErrors.join(' ') : problem.detail ?? defaultMessage;
-                } catch {
-                    return defaultMessage;
-                }
-            }
-
             function fetchFoodDiaryData() {
                 foodDiaryViewModel.pageError('');
                 mainContentContainer.style.display = 'none';

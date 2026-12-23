@@ -36,7 +36,7 @@ There is no separate lint step and no JS build. Migrations are not applied at st
 
 ## Architecture
 
-**Request flow:** page controllers (`DashboardController`, `FoodDiaryController`) only return a Razor shell. Page JavaScript then fetches data from the `*ApiController`s (`/api/...`), which follow controller → `BusinessLogic` → `Data/Repositories`. Each class has an interface and is registered by hand in `Program.cs`.
+**Request flow:** page controllers (`DashboardController`, `FoodDiaryController`, `WeightController`) only return a Razor shell. Page JavaScript then fetches data from the `*ApiController`s (`/api/...`), which follow controller → `BusinessLogic` → `Data/Repositories`. Each class has an interface and is registered by hand in `Program.cs`.
 
 - **Business logic** catches exceptions, logs them, and returns `BusinessLogicResponse<T>` with an `ErrorType` and a user-facing message rather than throwing. API controllers turn failures into `Problem(...)` using the `GetHttpStatus()` extension.
 - **View models** map to and from entities with static `FromModel` / `ToModel` methods; entities are not returned from the API directly. Enums serialize as strings.
@@ -55,6 +55,8 @@ There is no separate lint step and no JS build. Migrations are not applied at st
 
 **Foods:** a `MasterFood` with a null `OwnerUserId` is shared with everyone; otherwise it is private to that user. Name + version is unique among shared foods and per owner, enforced by two filtered indexes. Searches use the lowercased `NameNormalized` and `BarcodeNormalized` columns.
 
-**Front end:** Knockout view models, Luxon for dates, and Bootstrap 5, written as inline scripts in each view's `Scripts` section. `wwwroot/js/site.js` holds shared code (the Strava sync modal). Libraries load from CDNs in `Views/Shared/_Layout.cshtml`; the local `~/lib` references there are commented out, so editing `libman.json` does not change what the pages load.
+**Weight:** a user has at most one `WeightEntry` per date and one `WeightGoal` per start date, so the API saves both with `PUT` by date (add or replace). The goal with the newest start date is the current one. `WeightHistory` computes progress; whether a goal means losing or gaining depends on the weight when it started.
+
+**Front end:** Knockout view models, Luxon for dates, and Bootstrap 5, written as inline scripts in each view's `Scripts` section. `wwwroot/js/site.js` holds shared code (the Strava sync modal, API error messages, weight summary formatting). Libraries load from CDNs in `Views/Shared/_Layout.cshtml` (Chart.js only on the Weight page); the local `~/lib` references there are commented out, so editing `libman.json` does not change what the pages load.
 
 The food diary's Add Food modal has three uses: add a searched food, create a new food, or edit an existing entry (`newFoodEntry.entryId` is set). New foods are always private to the user; `MasterFood.IsShared` is not used yet.

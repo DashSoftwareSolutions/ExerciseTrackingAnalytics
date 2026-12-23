@@ -83,3 +83,47 @@ class StravaActivitiesSyncModal {
         bootstrapModal.show();
     }
 }
+
+// Gets a message to show the user from an unsuccessful API response
+async function getErrorMessage(response) {
+    const defaultMessage = 'Something went wrong.  Please try again.';
+
+    try {
+        const problem = await response.json();
+        const validationErrors = Object.values(problem.errors ?? {}).flat();
+        return validationErrors.length ? validationErrors.join(' ') : problem.detail ?? defaultMessage;
+    } catch {
+        return defaultMessage;
+    }
+}
+
+const poundsFormatter = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1, style: 'unit', unit: 'pound' });
+
+// Formats the headline numbers of an /api/weight response, or returns null if there are no weigh-ins
+function formatWeightSummary({ entries, goals, changeInPounds, poundsToGoal }) {
+    if (entries.length === 0) {
+        return null;
+    }
+
+    const formatShortDate = (isoDate) => luxon.DateTime.fromISO(isoDate).toLocaleString({ month: 'short', day: 'numeric' }, { locale: 'en-US' });
+    const currentGoal = goals.at(-1);
+    let toGoal = 'No goal set';
+
+    if (currentGoal) {
+        toGoal = poundsToGoal === 0 ?
+            'Reached!' :
+            `${poundsFormatter.format(Math.abs(poundsToGoal))} to ${poundsToGoal < 0 ? 'lose' : 'gain'}`;
+    }
+
+    return {
+        current: poundsFormatter.format(entries.at(-1).weightInPounds),
+        currentDate: formatShortDate(entries.at(-1).date),
+        change: `${changeInPounds > 0 ? '+' : ''}${poundsFormatter.format(changeInPounds)}`,
+        firstDate: formatShortDate(entries[0].date),
+        goalLabel: currentGoal?.targetDate ?
+            `Goal (by ${luxon.DateTime.fromISO(currentGoal.targetDate).toLocaleString(luxon.DateTime.DATE_MED, { locale: 'en-US' })})` :
+            'Goal',
+        goal: currentGoal ? poundsFormatter.format(currentGoal.targetWeightInPounds) : '–',
+        toGoal,
+    };
+}

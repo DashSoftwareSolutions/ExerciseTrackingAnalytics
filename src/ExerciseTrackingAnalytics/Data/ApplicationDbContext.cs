@@ -22,6 +22,10 @@ namespace ExerciseTrackingAnalytics.Data
 
         public DbSet<FoodDiaryEntry>? FoodDiaryEntries { get; set; }
 
+        public DbSet<WeightEntry>? WeightEntries { get; set; }
+
+        public DbSet<WeightGoal>? WeightGoals { get; set; }
+
         public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
             : base(options)
         {
@@ -137,6 +141,25 @@ namespace ExerciseTrackingAnalytics.Data
 
             modelBuilder.Entity<FoodDiaryEntry>()
                 .HasIndex(fde => new { fde.OwnerUserId, fde.Date });
+
+            // Weight
+            modelBuilder.Entity<WeightEntry>()
+                .Property(e => e.RecordInsertDateUtc)
+                .HasDefaultValueSql(GET_UTC_TIMESTAMP)
+                .ValueGeneratedOnAdd();
+
+            modelBuilder.Entity<WeightEntry>()
+                .HasIndex(e => new { e.OwnerUserId, e.Date })
+                .IsUnique();
+
+            modelBuilder.Entity<WeightGoal>()
+                .Property(e => e.RecordInsertDateUtc)
+                .HasDefaultValueSql(GET_UTC_TIMESTAMP)
+                .ValueGeneratedOnAdd();
+
+            modelBuilder.Entity<WeightGoal>()
+                .HasIndex(e => new { e.OwnerUserId, e.StartDate })
+                .IsUnique();
         }
 
         private const string GET_UTC_TIMESTAMP = "now() AT TIME ZONE 'UTC'";
